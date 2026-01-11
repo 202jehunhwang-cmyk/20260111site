@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HKL Tax - 파트너 수임 성과 대시보드</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+    
+    <!-- PapaParse for CSV parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-blue: #0A2463;
+            --secondary-blue: #1E5BA8;
+            --accent-blue: #3E7CB1;
+            --light-blue: #81A4CD;
+            --very-light-blue: #DBE4EE;
+            --gradient-start: #0A2463;
+            --gradient-end: #1E5BA8;
+            --background: #F8FAFB;
+            --card-bg: #FFFFFF;
+            --text-primary: #1A1A2E;
+            --text-secondary: #5A6C7D;
+            --border-color: #E1E8ED;
+            --success-green: #059669;
+            --shadow-sm: 0 1px 3px rgba(10, 36, 99, 0.08);
+            --shadow-md: 0 4px 12px rgba(10, 36, 99, 0.12);
+            --shadow-lg: 0 10px 40px rgba(10, 36, 99, 0.15);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, var(--background) 0%, #EDF2F7 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 0;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start) 0%, var(--gradient-end) 100%);
+            padding: 50px 0;
+            margin-bottom: 50px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -10%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+
+        .header::after {
+            content: '';
+            position: absolute;
+            bottom: -30%;
+            left: -5%;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 40px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header h1 {
+            font-family: 'Bebas Neue', cursive;
+            font-size: 3.5rem;
+            color: white;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            color: var(--very-light-blue);
+            font-size: 1.1rem;
+            font-weight: 300;
+        }
+
+        /* Filter Section */
+        .filter-section {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: var(--shadow-md);
+            margin-bottom: 40px;
+            border: 1px solid var(--border-color);
+        }
+
+        .filter-section h2 {
+            font-size: 1.3rem;
+            color: var(--primary-blue);
+            margin-bottom: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .filter-section h2::before {
+            content: '';
+            width: 4px;
+            height: 24px;
+            background: linear-gradient(to bottom, var(--accent-blue), var(--secondary-blue));
+            border-radius: 2px;
+        }
+
+        .filter-controls {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-group {
+            flex: 1;
+            min-width: 250px;
+        }
+
+        .filter-group label {
+            display: block;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            font-size: 1rem;
+            font-family: 'Noto Sans KR', sans-serif;
+            color: var(--text-primary);
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        select:hover {
+            border-color: var(--accent-blue);
+        }
+
+        select:focus {
+            outline: none;
+            border-color: var(--secondary-blue);
+            box-shadow: 0 0 0 3px rgba(30, 91, 168, 0.1);
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border-color);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--accent-blue), var(--secondary-blue));
+        }
+
+        .stat-card.primary::before {
+            background: linear-gradient(90deg, var(--primary-blue), var(--secondary-blue));
+        }
+
+        .stat-card.success::before {
+            background: linear-gradient(90deg, var(--success-green), #10B981);
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: var(--primary-blue);
+            margin-bottom: 8px;
+            font-family: 'Bebas Neue', cursive;
+            letter-spacing: 1px;
+        }
+
+        .stat-card.primary .stat-value {
+            color: var(--secondary-blue);
+        }
+
+        .stat-card.success .stat-value {
+            color: var(--success-green);
+        }
+
+        .stat-subtitle {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        /* Chart Section */
+        .chart-section {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border-color);
+        }
+
+        .chart-section h2 {
+            font-size: 1.5rem;
+            color: var(--primary-blue);
+            margin-bottom: 30px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .chart-section h2::before {
+            content: '';
+            width: 4px;
+            height: 28px;
+            background: linear-gradient(to bottom, var(--accent-blue), var(--secondary-blue));
+            border-radius: 2px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 450px;
+            margin-top: 20px;
+        }
+
+        /* Loading Indicator */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        /* Error Message */
+        .error-message {
+            display: none;
+            background: #FEE2E2;
+            color: #991B1B;
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border-left: 4px solid #DC2626;
+        }
+
+        .error-message.active {
+            display: block;
+        }
+
+        /* Success Message */
+        .success-message {
+            display: none;
+            background: #D1FAE5;
+            color: var(--success-green);
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border-left: 4px solid var(--success-green);
+        }
+
+        .success-message.active {
+            display: block;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2.5rem;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .filter-controls {
+                flex-direction: column;
+            }
+
+            .filter-group {
+                width: 100%;
+            }
+
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        /* Loading Animation */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .stat-card, .filter-section, .chart-section {
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        .stat-card:nth-child(1) { animation-delay: 0.1s; }
+        .stat-card:nth-child(2) { animation-delay: 0.2s; }
+        .stat-card:nth-child(3) { animation-delay: 0.3s; }
+        .stat-card:nth-child(4) { animation-delay: 0.4s; }
+        .stat-card:nth-child(5) { animation-delay: 0.5s; }
+
+        /* Number formatting */
+        .number {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--background);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--accent-blue);
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--secondary-blue);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-content">
+            <h1>Partner Performance Dashboard</h1>
+            <p>파트너별 수임 성과 분석 시스템</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="error-message" id="errorMessage"></div>
+        <div class="success-message" id="successMessage"></div>
+        <div class="loading" id="loadingIndicator">partner-data.csv 파일에서 데이터를 불러오는 중...</div>
+
+        <!-- Filter Section -->
+        <div class="filter-section">
+            <h2>수임자 선택</h2>
+            <div class="filter-controls">
+                <div class="filter-group">
+                    <label for="partnerSelect">파트너 선택</label>
+                    <select id="partnerSelect">
+                        <option value="all">전체 파트너</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card primary">
+                <div class="stat-label">총 수임금액 (A)</div>
+                <div class="stat-value number" id="totalRevenue">0원</div>
+                <div class="stat-subtitle">Total Revenue</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-label">부대경비 (B)</div>
+                <div class="stat-value number" id="expenses">0원</div>
+                <div class="stat-subtitle">Expenses</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-label">순수입금액 (C = A - B)</div>
+                <div class="stat-value number" id="netIncome">0원</div>
+                <div class="stat-subtitle">Net Income</div>
+            </div>
+
+            <div class="stat-card success">
+                <div class="stat-label">기여금액 (C × 0.3)</div>
+                <div class="stat-value number" id="contribution">0원</div>
+                <div class="stat-subtitle">Contribution Amount</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-label">파트너귀속금액 (C × 0.7)</div>
+                <div class="stat-value number" id="partnerAmount">0원</div>
+                <div class="stat-subtitle">Partner Attribution</div>
+            </div>
+        </div>
+
+        <!-- Chart Section -->
+        <div class="chart-section">
+            <h2>수임자별 기여금액 비교</h2>
+            <div class="chart-container">
+                <canvas id="contributionChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 전역 변수
+        let partnersData = [];
+        let chart = null;
+
+        // 메시지 표시 함수
+        function showMessage(type, message) {
+            const messageDiv = document.getElementById(type + 'Message');
+            messageDiv.textContent = message;
+            messageDiv.classList.add('active');
+            setTimeout(() => {
+                messageDiv.classList.remove('active');
+            }, 5000);
+        }
+
+        function showError(message) {
+            showMessage('error', message);
+        }
+
+        function showSuccess(message) {
+            showMessage('success', message);
+        }
+
+        // 로딩 표시 함수
+        function showLoading(show) {
+            const loadingDiv = document.getElementById('loadingIndicator');
+            if (show) {
+                loadingDiv.classList.add('active');
+            } else {
+                loadingDiv.classList.remove('active');
+            }
+        }
+
+        // 숫자 포맷팅 함수
+        function formatNumber(num) {
+            return num.toLocaleString('ko-KR') + '원';
+        }
+
+        // 데이터 계산 함수
+        function calculateData(partner) {
+            const totalRevenue = partner.totalRevenue;
+            const expenses = partner.expenses;
+            const netIncome = totalRevenue - expenses;
+            const contribution = netIncome * 0.3;
+            const partnerAmount = netIncome * 0.7;
+
+            return {
+                totalRevenue,
+                expenses,
+                netIncome,
+                contribution,
+                partnerAmount
+            };
+        }
+
+        // 전체 데이터 집계
+        function aggregateAllData() {
+            return partnersData.reduce((acc, partner) => {
+                const data = calculateData(partner);
+                acc.totalRevenue += data.totalRevenue;
+                acc.expenses += data.expenses;
+                acc.netIncome += data.netIncome;
+                acc.contribution += data.contribution;
+                acc.partnerAmount += data.partnerAmount;
+                return acc;
+            }, {
+                totalRevenue: 0,
+                expenses: 0,
+                netIncome: 0,
+                contribution: 0,
+                partnerAmount: 0
+            });
+        }
+
+        // UI 업데이트
+        function updateStats(data) {
+            document.getElementById('totalRevenue').textContent = formatNumber(data.totalRevenue);
+            document.getElementById('expenses').textContent = formatNumber(data.expenses);
+            document.getElementById('netIncome').textContent = formatNumber(data.netIncome);
+            document.getElementById('contribution').textContent = formatNumber(data.contribution);
+            document.getElementById('partnerAmount').textContent = formatNumber(data.partnerAmount);
+        }
+
+        // 차트 생성/업데이트
+        function updateChart(selectedPartner = 'all') {
+            const ctx = document.getElementById('contributionChart').getContext('2d');
+
+            let chartData;
+            if (selectedPartner === 'all') {
+                chartData = partnersData.map(partner => {
+                    const data = calculateData(partner);
+                    return {
+                        name: partner.name,
+                        contribution: data.contribution
+                    };
+                });
+            } else {
+                const partner = partnersData.find(p => p.name === selectedPartner);
+                const data = calculateData(partner);
+                chartData = [{
+                    name: partner.name,
+                    contribution: data.contribution
+                }];
+            }
+
+            // 기여금액 기준 내림차순 정렬
+            chartData.sort((a, b) => b.contribution - a.contribution);
+
+            const labels = chartData.map(d => d.name);
+            const values = chartData.map(d => d.contribution);
+
+            // 그라데이션 생성
+            const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+            gradient.addColorStop(0, '#1E5BA8');
+            gradient.addColorStop(1, '#3E7CB1');
+
+            if (chart) {
+                chart.destroy();
+            }
+
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '기여금액 (원)',
+                        data: values,
+                        backgroundColor: gradient,
+                        borderColor: '#0A2463',
+                        borderWidth: 2,
+                        borderRadius: 8,
+                        borderSkipped: false,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(10, 36, 99, 0.95)',
+                            titleFont: {
+                                size: 14,
+                                weight: 'bold',
+                                family: "'Noto Sans KR', sans-serif"
+                            },
+                            bodyFont: {
+                                size: 13,
+                                family: "'Noto Sans KR', sans-serif"
+                            },
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function(context) {
+                                    return '기여금액: ' + context.parsed.y.toLocaleString('ko-KR') + '원';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return (value / 1000000).toLocaleString('ko-KR') + '백만';
+                                },
+                                font: {
+                                    size: 12,
+                                    family: "'Noto Sans KR', sans-serif"
+                                },
+                                color: '#5A6C7D'
+                            },
+                            grid: {
+                                color: '#E1E8ED',
+                                drawBorder: false
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                font: {
+                                    size: 12,
+                                    family: "'Noto Sans KR', sans-serif"
+                                },
+                                color: '#5A6C7D',
+                                maxRotation: 45,
+                                minRotation: 45
+                            },
+                            grid: {
+                                display: false,
+                                drawBorder: false
+                            }
+                        }
+                    },
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    animation: {
+                        duration: 1000,
+                        easing: 'easeInOutQuart'
+                    }
+                }
+            });
+        }
+
+        // 파트너 선택 박스 업데이트
+        function updatePartnerSelect() {
+            const select = document.getElementById('partnerSelect');
+            // 기존 옵션 제거 (전체 파트너 제외)
+            while (select.options.length > 1) {
+                select.remove(1);
+            }
+            
+            // 새 파트너 옵션 추가
+            partnersData.forEach(partner => {
+                const option = document.createElement('option');
+                option.value = partner.name;
+                option.textContent = partner.name;
+                select.appendChild(option);
+            });
+        }
+
+        // 데이터 로드 및 화면 업데이트
+        function loadData(data) {
+            partnersData = data;
+            updatePartnerSelect();
+            
+            const allData = aggregateAllData();
+            updateStats(allData);
+            updateChart('all');
+        }
+
+        // CSV 파일 로드
+        async function loadCSVFile() {
+            showLoading(true);
+            try {
+                const response = await fetch('partner-data.csv');
+                
+                if (!response.ok) {
+                    throw new Error('CSV 파일을 찾을 수 없습니다. partner-data.csv 파일이 HTML 파일과 같은 폴더에 있는지 확인해주세요.');
+                }
+                
+                const csvText = await response.text();
+                
+                // PapaParse를 사용하여 CSV 파싱
+                Papa.parse(csvText, {
+                    header: true,
+                    dynamicTyping: true,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        if (results.errors.length > 0) {
+                            console.error('CSV 파싱 에러:', results.errors);
+                            showError('CSV 파일 파싱 중 오류가 발생했습니다.');
+                            return;
+                        }
+                        
+                        const data = results.data;
+                        
+                        // 데이터 유효성 검사
+                        if (!Array.isArray(data) || data.length === 0) {
+                            throw new Error('CSV 파일에 데이터가 없습니다.');
+                        }
+                        
+                        // 필수 필드 확인 및 변환
+                        const validData = data.filter(item => {
+                            return item.name && 
+                                   (typeof item.totalRevenue === 'number' || !isNaN(parseFloat(item.totalRevenue))) && 
+                                   (typeof item.expenses === 'number' || !isNaN(parseFloat(item.expenses)));
+                        }).map(item => ({
+                            name: item.name,
+                            totalRevenue: typeof item.totalRevenue === 'number' ? item.totalRevenue : parseFloat(item.totalRevenue),
+                            expenses: typeof item.expenses === 'number' ? item.expenses : parseFloat(item.expenses)
+                        }));
+                        
+                        if (validData.length === 0) {
+                            throw new Error('CSV 파일의 데이터 형식이 올바르지 않습니다. name, totalRevenue, expenses 컬럼이 필요합니다.');
+                        }
+                        
+                        loadData(validData);
+                        showSuccess(`${validData.length}명의 파트너 데이터를 성공적으로 불러왔습니다.`);
+                    },
+                    error: function(error) {
+                        throw new Error('CSV 파일 파싱 실패: ' + error.message);
+                    }
+                });
+                
+            } catch (error) {
+                showError(error.message);
+                console.error('Error loading CSV file:', error);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // 파트너 선택 핸들러
+        function handlePartnerChange() {
+            const selectedPartner = document.getElementById('partnerSelect').value;
+            
+            let data;
+            if (selectedPartner === 'all') {
+                data = aggregateAllData();
+            } else {
+                const partner = partnersData.find(p => p.name === selectedPartner);
+                data = calculateData(partner);
+            }
+
+            updateStats(data);
+            updateChart(selectedPartner);
+        }
+
+        // 초기화
+        function init() {
+            // 이벤트 리스너
+            document.getElementById('partnerSelect').addEventListener('change', handlePartnerChange);
+            
+            // CSV 파일 로드
+            loadCSVFile();
+        }
+
+        // 페이지 로드 시 초기화
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
